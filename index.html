@@ -141,6 +141,10 @@ input[type=file]{display:none;}input[type=color]{width:38px;height:30px;border:2
 .stitle{font-family:'Press Start 2P',monospace;font-size:.72rem;color:var(--amb3);margin-bottom:16px;text-shadow:2px 2px 0 var(--grn);}
 .notif{position:fixed;bottom:16px;right:16px;background:var(--grn);color:var(--crm);padding:8px 14px;font-family:'Press Start 2P',monospace;font-size:.38rem;z-index:9999;border:2px solid var(--grn3);animation:sup .2s ease;letter-spacing:1px;}
 @keyframes sup{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes popin{from{transform:scale(.7) translateY(30px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.popup-shake{animation:shake .35s ease!important;}
+
 </style>
 </head>
 <body>
@@ -297,14 +301,36 @@ input[type=file]{display:none;}input[type=color]{width:38px;height:30px;border:2
 </div>
 
 <div class="screen" id="screen-quiz">
-  <div class="quiz-wrap">
-    <div class="coin-bar">
-      <canvas id="coin-cvs" width="26" height="26" style="image-rendering:pixelated"></canvas>
-      <span class="coin-count" id="q-coins">0</span><span class="coin-lbl">coins</span>
-      <div class="qprog-wrap"><div class="qprog-fill" id="q-prog"></div></div>
-      <span class="qprog-lbl" id="q-prog-lbl">0/0</span>
+  <!-- Dark overlay background -->
+  <div id="quiz-bg" style="position:fixed;inset:0;background:repeating-linear-gradient(45deg,#0a160b 0px,#0a160b 20px,#0c1a0e 20px,#0c1a0e 40px);z-index:0;overflow:hidden">
+    <!-- Fake desktop icons for flavour -->
+    <div style="position:absolute;top:18px;left:18px;color:var(--muted);font-family:'Press Start 2P',monospace;font-size:.28rem;opacity:.4">HEXQUEST OS v2.4</div>
+    <div style="position:absolute;bottom:0;left:0;right:0;height:36px;background:var(--surf);border-top:2px solid var(--bord);display:flex;align-items:center;padding:0 12px;gap:10px">
+      <div style="font-family:'Press Start 2P',monospace;font-size:.3rem;color:var(--amb3)">START</div>
+      <div style="flex:1"></div>
+      <div style="font-family:'Press Start 2P',monospace;font-size:.28rem;color:var(--muted)" id="taskbar-prog">0/0</div>
+      <canvas id="coin-cvs" width="20" height="20" style="image-rendering:pixelated"></canvas>
+      <span style="font-family:'Press Start 2P',monospace;font-size:.35rem;color:var(--amb3)" id="q-coins">0</span>
     </div>
-    <div class="quiz-card"><div id="quiz-q-content"><p style="color:var(--muted)">Loading...</p></div></div>
+  </div>
+
+  <!-- The pop-up -->
+  <div id="popup-wrap" style="position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px">
+    <div id="popup" style="background:var(--surf);border:3px solid var(--bord);border-top:4px solid var(--teal3);box-shadow:6px 6px 0 #000,0 0 0 1px var(--bord);width:100%;max-width:520px;max-height:85vh;overflow-y:auto;animation:popin .18s cubic-bezier(.175,.885,.32,1.275) forwards;position:relative">
+      <!-- Title bar -->
+      <div id="popup-titlebar" style="background:var(--teal);padding:7px 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--bord);cursor:move;user-select:none">
+        <div style="font-family:'Press Start 2P',monospace;font-size:.32rem;color:var(--crm);letter-spacing:1px" id="popup-title">QUESTION 1</div>
+        <div style="display:flex;gap:4px">
+          <div style="width:12px;height:12px;background:var(--amb2);border:1px solid var(--brn)"></div>
+          <div style="width:12px;height:12px;background:var(--grn2);border:1px solid var(--brn)"></div>
+          <div style="width:12px;height:12px;background:var(--red);border:1px solid var(--brn)" title="You can't close this!"></div>
+        </div>
+      </div>
+      <!-- Progress bar under titlebar -->
+      <div style="height:4px;background:var(--bg2)"><div id="q-prog" style="height:100%;background:var(--teal3);transition:width .4s"></div></div>
+      <!-- Content -->
+      <div id="quiz-q-content" style="padding:18px"><p style="color:var(--muted)">Loading...</p></div>
+    </div>
   </div>
 </div>
 
@@ -569,16 +595,31 @@ function updateBar(){
   document.getElementById('q-coins').textContent=quiz.coins;
   var pct=quiz.total?Math.round((quiz.idx/quiz.total)*100):0;
   document.getElementById('q-prog').style.width=pct+'%';
-  document.getElementById('q-prog-lbl').textContent=quiz.idx+'/'+quiz.total;
+  var tbl=document.getElementById('taskbar-prog');
+  if(tbl)tbl.textContent=quiz.idx+'/'+quiz.total;
+  var lbl=document.getElementById('q-prog-lbl');
+  if(lbl)lbl.textContent=quiz.idx+'/'+quiz.total;
 }
 function onCorrect(){quiz.coins+=quiz.perQ;updateBar();popCoin();setTimeout(function(){advance();},700);}
-function onWrong(){advance();}
+function onWrong(){
+  var pop=document.getElementById('popup');
+  if(pop){pop.classList.add('popup-shake');setTimeout(function(){pop.classList.remove('popup-shake');advance();},380);}
+  else advance();
+}
 function advance(){quiz.idx++;updateBar();if(quiz.idx>=quiz.total)openStore();else showQ();}
-function showQ(){renderQuestion(currentQ(),document.getElementById('quiz-q-content'));}
+function showQ(){
+  var pop=document.getElementById('popup');
+  var title=document.getElementById('popup-title');
+  if(pop){pop.style.animation='none';void pop.offsetWidth;pop.style.animation='popin .18s cubic-bezier(.175,.885,.32,1.275) forwards';}
+  if(title)title.textContent='QUESTION '+(quiz.idx+1)+' OF '+quiz.total;
+  renderQuestion(currentQ(),document.getElementById('quiz-q-content'));
+}
 function popCoin(){
-  var bar=document.getElementById('q-coins').getBoundingClientRect();
+  var coinEl=document.getElementById('q-coins');
+  if(!coinEl)return;
+  var bar=coinEl.getBoundingClientRect();
   var p=document.createElement('div');p.className='coin-pop';p.textContent='+'+quiz.perQ;
-  p.style.cssText='left:'+bar.left+'px;top:'+(bar.top+window.scrollY)+'px';
+  p.style.cssText='position:fixed;left:'+bar.left+'px;top:'+(bar.top-30)+'px;z-index:9999';
   document.body.appendChild(p);setTimeout(function(){p.remove();},1300);
 }
 
